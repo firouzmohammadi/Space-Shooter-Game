@@ -1,7 +1,7 @@
 
-name: Build Android APK
+name: Build Space Shooter APK
 
-"on":
+on:
   workflow_dispatch:
   push:
     branches:
@@ -12,48 +12,25 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout source
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: 17
 
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
-          node-version: '20'
+          gradle-version: '8.9'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Build APK
+        run: gradle assembleDebug
 
-      - name: Create Cordova project
-        run: |
-          npm install -g cordova@12.0.0
-          cordova create mobile-app com.firouz.spaceshooter "Space Shooter"
-          cp index.html mobile-app/www/index.html
-          cd mobile-app
-          cordova platform add android@13.0.0
-
-      - name: Build Debug APK
-        run: |
-          cd mobile-app
-          cordova build android --debug
-
-      - name: Verify Debug APK
-        run: |
-          APK_DEBUG="mobile-app/platforms/android/app/build/outputs/apk/debug/app-debug.apk"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          test -f "$APK_DEBUG"
-          "$APKSIGNER" verify --verbose --print-certs "$APK_DEBUG"
-
-      - name: Upload Debug APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Space-Shooter-APK
-          path: mobile-app/platforms/android/app/build/outputs/apk/debug/app-debug.apk
-
+          path: app/build/outputs/apk/debug/app-debug.apk
