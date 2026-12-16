@@ -1,0 +1,50 @@
+
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'index.html'
+      - '.github/workflows/android.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get source code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+
+      - name: Install Cordova
+        run: npm install -g cordova@12.0.0
+
+      - name: Create Android project
+        run: |
+          cordova create mobile-app com.firouz.spaceshooter "Space Shooter"
+          cp index.html mobile-app/www/index.html
+          cd mobile-app
+          cordova platform add android@13.0.0
+          cordova build android --debug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Space-Shooter-APK
+          path: mobile-app/platforms/android/app/build/outputs/apk/debug/app-debug.apk
