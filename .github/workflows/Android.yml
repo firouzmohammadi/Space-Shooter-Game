@@ -26,16 +26,14 @@ jobs:
         with:
           node-version: '20'
 
-      -       - name: Set up Android SDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
-      - name: Install Cordova
-        run: npm install -g cordova@12.0.0
-
       - name: Create Android project
         run: |
+          npm install -g cordova@12.0.0
           cordova create mobile-app com.firouz.spaceshooter "Space Shooter"
           cp index.html mobile-app/www/index.html
           cd mobile-app
