@@ -1,0 +1,559 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+
+<title>Space Shooter</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+}
+
+body {
+    margin: 0;
+    overflow: hidden;
+    background: black;
+    touch-action: none;
+}
+
+.star, .bullet, .enemy, #spaceship {
+    position: absolute;
+}
+
+#spaceship {
+    width: 50px;
+    height: 50px;
+    background: white;
+    border-radius: 50%;
+    z-index: 5;
+    box-shadow: 0 0 15px cyan;
+}
+
+.star {
+    border-radius: 50%;
+}
+
+#shotCount, #bulletTypeDisplay, #score,
+#highScore, #levelDisplay, #livesDisplay {
+    position: absolute;
+    left: 10px;
+    font-size: 16px;
+    z-index: 10;
+    font-family: Arial;
+}
+
+#shotCount {top: 10px;color:white;}
+#bulletTypeDisplay {top: 35px;color:yellow;}
+#score {top: 60px;color:lime;}
+#highScore {top: 85px;color:orange;}
+#levelDisplay {top: 110px;color:cyan;}
+#livesDisplay {top: 135px;color:hotpink;}
+
+#gameOverMsg, #pauseMsg, #levelUpMsg {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    z-index: 20;
+    font-family: Arial;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+#gameOverMsg {
+    top: 40%;
+    color: red;
+    font-size: 38px;
+}
+
+#pauseMsg {
+    top: 45%;
+    color: cyan;
+    font-size: 35px;
+}
+
+#levelUpMsg {
+    top: 30%;
+    color: gold;
+    font-size: 35px;
+}
+
+#restartBtn {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: none;
+    padding: 12px 25px;
+    font-size: 18px;
+    z-index: 30;
+}
+
+.explosion {
+    position: absolute;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    animation: explode .5s forwards;
+}
+
+@keyframes explode {
+    from {transform:scale(1);opacity:1;}
+    to {transform:scale(3);opacity:0;}
+}
+</style>
+</head>
+
+<body>
+
+<div id="spaceship"></div>
+
+<div id="shotCount">shot = 0</div>
+<div id="bulletTypeDisplay">bullet type = red</div>
+<div id="score">score = 0</div>
+<div id="highScore">highScore = 0</div>
+<div id="levelDisplay">level = 1</div>
+<div id="livesDisplay">lives = 3</div>
+
+<div id="gameOverMsg">GAME OVER</div>
+<div id="pauseMsg">PAUSED</div>
+<div id="levelUpMsg">LEVEL UP!</div>
+
+<button id="restartBtn">Restart</button>
+
+<script>
+const ship = document.getElementById("spaceship");
+
+let x = window.innerWidth / 2 - 25;
+let y = window.innerHeight - 100;
+
+let speed = 5;
+let bulletType = 1;
+let shotCount = 0;
+let score = 0;
+let lives = 3;
+let level = 1;
+
+let gameover = false;
+let paused = false;
+let canTakeDamage = true;
+
+let enemySpawnDelay = 2000;
+let enemyInterval;
+
+let highScore = Number(localStorage.getItem("highScore")) || 0;
+
+const bullets = [];
+const enemies = [];
+const stars = [];
+
+const $ = id => document.getElementById(id);
+
+function updatePosition() {
+    ship.style.left = x + "px";
+    ship.style.top = y + "px";
+}
+
+function moveShip(px, py) {
+    if (gameover || paused) return;
+
+    x = Math.max(0, Math.min(innerWidth - 50, px - 25));
+    y = Math.max(0, Math.min(innerHeight - 50, py - 25));
+
+    updatePosition();
+}
+
+function createStars() {
+    for (let i = 0; i < 100; i++) {
+        const star = document.createElement("div");
+        star.className = "star";
+
+        const size = Math.random() * 3 + 1;
+
+        star.style.width = size + "px";
+        star.style.height = size + "px";
+        star.style.background = `hsl(${Math.random()*360},100%,70%)`;
+        star.style.left = Math.random() * innerWidth + "px";
+        star.style.top = Math.random() * innerHeight + "px";
+
+        document.body.appendChild(star);
+
+        stars.push({
+            element: star,
+            speed: Math.random() * 2 + .5
+        });
+    }
+}
+
+function updateStars() {
+    stars.forEach(s => {
+        let top = parseFloat(s.element.style.top) + s.speed;
+
+        if (top > innerHeight) {
+            top = 0;
+            s.element.style.left = Math.random() * innerWidth + "px";
+        }
+
+        s.element.style.top = top + "px";
+    });
+}
+
+function createEnemy() {
+    if (gameover || paused) return;
+
+    const type = Math.floor(Math.random() * 3) + 1;
+    const el = document.createElement("div");
+
+    el.className = "enemy";
+
+    let size, color, speed;
+
+    if (type === 1) {
+        size = 40;
+        color = "green";
+        speed = Math.random() + 1 + (level - 1) * .3;
+    } else if (type === 2) {
+        size = 30;
+        color = "red";
+        speed = Math.random() * 2 + 2 + (level - 1) * .5;
+    } else {
+        size = 50;
+        color = "purple";
+        speed = Math.random() * 3 + .5 + (level - 1) * .2;
+    }
+
+    el.style.width = size + "px";
+    el.style.height = size + "px";
+    el.style.background = color;
+    el.style.left = Math.random() * (innerWidth - size) + "px";
+    el.style.top = "0px";
+
+    document.body.appendChild(el);
+
+    enemies.push({element:el,type,speed,x:parseFloat(el.style.left),y:0});
+}
+
+function shootBullet() {
+    if (gameover || paused || bullets.length >= 5) return;
+
+    const bullet = document.createElement("div");
+    bullet.className = "bullet";
+
+    let color, width, height, speedY, speedX = 0;
+
+    if (bulletType === 1) {
+        color = "red";
+        width = 5;
+        height = 15;
+        speedY = -8;
+    } else if (bulletType === 2) {
+        color = "blue";
+        width = 10;
+        height = 20;
+        speedY = -4;
+    } else {
+        color = "green";
+        width = 8;
+        height = 18;
+        speedY = -6;
+        speedX = 2;
+    }
+
+    bullet.style.width = width + "px";
+    bullet.style.height = height + "px";
+    bullet.style.background = color;
+    bullet.style.left = (x + 22) + "px";
+    bullet.style.top = (y - 15) + "px";
+
+    bullet.speedY = speedY;
+    bullet.speedX = speedX;
+
+    document.body.appendChild(bullet);
+    bullets.push(bullet);
+}
+
+function updateBullets() {
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+
+        let top = parseFloat(b.style.top) + b.speedY;
+        let left = parseFloat(b.style.left) + b.speedX;
+
+        b.style.top = top + "px";
+        b.style.left = left + "px";
+
+        if (top < -20 || left < -30 || left > innerWidth + 30) {
+            b.remove();
+            bullets.splice(i,1);
+        }
+    }
+}
+
+function updateEnemies() {
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+
+        e.y += e.speed;
+        e.element.style.top = e.y + "px";
+
+        if (e.y > innerHeight) {
+            e.element.remove();
+            enemies.splice(i,1);
+        }
+    }
+}
+
+function updateScore() {
+    $("score").textContent = "score = " + score;
+
+    if (score > highScore) {
+        highScore = score;
+        localStorage.setItem("highScore", highScore);
+        $("highScore").textContent = "highScore = " + highScore;
+    }
+
+    const newLevel = Math.floor(score / 50) + 1;
+
+    if (newLevel !== level) {
+        level = newLevel;
+
+        $("levelDisplay").textContent = "level = " + level;
+
+        enemySpawnDelay = Math.max(500,2000-(level-1)*300);
+
+        clearInterval(enemyInterval);
+        enemyInterval = setInterval(createEnemy,enemySpawnDelay);
+
+        $("levelUpMsg").style.display = "block";
+
+        setTimeout(() => {
+            $("levelUpMsg").style.display = "none";
+        },2000);
+    }
+}
+
+function explosion(e) {
+    const el = document.createElement("div");
+
+    el.className = "explosion";
+    el.style.background = e.type === 1 ? "green" :
+                          e.type === 2 ? "red" : "purple";
+
+    el.style.left = e.x + "px";
+    el.style.top = e.y + "px";
+
+    document.body.appendChild(el);
+
+    setTimeout(() => el.remove(),500);
+}
+
+function checkCollisions() {
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        const br = b.getBoundingClientRect();
+
+        for (let j = enemies.length - 1; j >= 0; j--) {
+            const e = enemies[j];
+            const er = e.element.getBoundingClientRect();
+
+            if (br.left < er.right &&
+                br.right > er.left &&
+                br.top < er.bottom &&
+                br.bottom > er.top) {
+
+                score += e.type === 1 ? 20 : e.type === 2 ? 30 : 10;
+
+                updateScore();
+                explosion(e);
+
+                b.remove();
+                e.element.remove();
+
+                bullets.splice(i,1);
+                enemies.splice(j,1);
+
+                break;
+            }
+        }
+    }
+}
+
+function loseLife() {
+    if (gameover) return;
+
+    lives--;
+    $("livesDisplay").textContent = "lives = " + lives;
+
+    if (lives <= 0) endGame();
+}
+
+function takeShipDamage() {
+    if (gameover || !canTakeDamage) return;
+
+    canTakeDamage = false;
+    loseLife();
+
+    ship.style.opacity = ".4";
+
+    setTimeout(() => {
+        canTakeDamage = true;
+        if (!gameover) ship.style.opacity = "1";
+    },1000);
+}
+
+function checkShipCollision() {
+    const sr = ship.getBoundingClientRect();
+
+    for (let i = enemies.length - 1; i >= 0; i--) {
+        const er = enemies[i].element.getBoundingClientRect();
+
+        if (sr.left < er.right &&
+            sr.right > er.left &&
+            sr.top < er.bottom &&
+            sr.bottom > er.top) {
+
+            enemies[i].element.remove();
+            enemies.splice(i,1);
+
+            takeShipDamage();
+            break;
+        }
+    }
+}
+
+function endGame() {
+    gameover = true;
+    clearInterval(enemyInterval);
+
+    $("gameOverMsg").style.display = "block";
+    $("restartBtn").style.display = "block";
+}
+
+function pauseGame() {
+    if (gameover || paused) return;
+
+    paused = true;
+    clearInterval(enemyInterval);
+    $("pauseMsg").style.display = "block";
+}
+
+function resumeGame() {
+    if (gameover || !paused) return;
+
+    paused = false;
+    enemyInterval = setInterval(createEnemy,enemySpawnDelay);
+    $("pauseMsg").style.display = "none";
+}
+
+function restartGame() {
+    gameover = false;
+    paused = false;
+    canTakeDamage = true;
+
+    score = 0;
+    lives = 3;
+    level = 1;
+    shotCount = 0;
+    enemySpawnDelay = 2000;
+
+    bullets.forEach(b => b.remove());
+    enemies.forEach(e => e.element.remove());
+
+    bullets.length = 0;
+    enemies.length = 0;
+
+    x = innerWidth / 2 - 25;
+    y = innerHeight - 100;
+
+    ship.style.opacity = "1";
+
+    $("score").textContent = "score = 0";
+    $("livesDisplay").textContent = "lives = 3";
+    $("shotCount").textContent = "shot = 0";
+    $("levelDisplay").textContent = "level = 1";
+
+    $("gameOverMsg").style.display = "none";
+    $("restartBtn").style.display = "none";
+    $("pauseMsg").style.display = "none";
+    $("levelUpMsg").style.display = "none";
+
+    updatePosition();
+
+    clearInterval(enemyInterval);
+    enemyInterval = setInterval(createEnemy,2000);
+}
+
+function gameLoop() {
+    if (!gameover && !paused) {
+        updateStars();
+        updateBullets();
+        updateEnemies();
+        checkCollisions();
+
+        if (!gameover) checkShipCollision();
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+let pointerDown = false;
+
+document.addEventListener("pointerdown",e => {
+    if (e.target.id === "restartBtn") return;
+    if (gameover || paused) return;
+
+    pointerDown = true;
+    moveShip(e.clientX,e.clientY);
+
+    shotCount++;
+    $("shotCount").textContent = "shot = " + shotCount;
+
+    shootBullet();
+});
+
+document.addEventListener("pointermove",e => {
+    if (pointerDown && e.pointerType === "touch") {
+        moveShip(e.clientX,e.clientY);
+    }
+});
+
+document.addEventListener("pointerup",() => {
+    pointerDown = false;
+});
+
+document.addEventListener("keydown",e => {
+    if (e.key === "Escape") {
+        paused ? resumeGame() : pauseGame();
+    }
+
+    if (gameover && e.key === "Shift") restartGame();
+
+    if (e.key === "1") bulletType = 1;
+    if (e.key === "2") bulletType = 2;
+    if (e.key === "3") bulletType = 3;
+
+    $("bulletTypeDisplay").textContent =
+        "bullet type = " + ["","red","blue","green"][bulletType];
+});
+
+$("restartBtn").addEventListener("click",restartGame);
+
+window.addEventListener("blur",pauseGame);
+
+createStars();
+updatePosition();
+
+$("highScore").textContent = "highScore = " + highScore;
+
+enemyInterval = setInterval(createEnemy,enemySpawnDelay);
+
+gameLoop();
+</script>
+
+</body>
+</html>
