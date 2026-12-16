@@ -38,10 +38,32 @@ jobs:
           cp index.html mobile-app/www/index.html
           cd mobile-app
           cordova platform add android@13.0.0
+
+      - name: Build Debug APK
+        run: |
+          cd mobile-app
           cordova build android --debug
 
-      - name: Upload APK
+      - name: Build Release APK
+        run: |
+          cd mobile-app
+          cordova build android --release
+
+      - name: Verify APK signatures
+        run: |
+          APK_DEBUG="mobile-app/platforms/android/app/build/outputs/apk/debug/app-debug.apk"
+          APK_RELEASE="mobile-app/platforms/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          echo "Checking Debug APK"
+          $APKSIGNER verify --verbose --print-certs "$APK_DEBUG"
+          echo "Checking Release APK"
+          $APKSIGNER verify --verbose --print-certs "$APK_RELEASE"
+
+      - name: Upload APK files
         uses: actions/upload-artifact@v4
         with:
-          name: Space-Shooter-APK
-          path: mobile-app/platforms/android/app/build/outputs/apk/debug/app-debug.apk
+          name: Space-Shooter-APKs
+          path: |
+            mobile-app/platforms/android/app/build/outputs/apk/debug/app-debug.apk
+            mobile-app/platforms/android/app/build/outputs/apk/release/app-release-unsigned.apk
+
