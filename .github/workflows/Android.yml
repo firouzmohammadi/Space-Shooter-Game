@@ -1,19 +1,18 @@
 
 name: Build Android APK
 
-on:
+"on":
   workflow_dispatch:
   push:
-    paths:
-      - 'index.html'
-      - '.github/workflows/android.yml'
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Get source code
+      - name: Checkout source
         uses: actions/checkout@v4
 
       - name: Set up Java
